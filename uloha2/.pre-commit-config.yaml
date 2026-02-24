@@ -1,0 +1,28 @@
+default_language_version:
+  python: python3.12
+
+repos:
+  - repo: https://github.com/PyCQA/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        args: ["--profile=black"]
+
+  - repo: https://github.com/psf/black
+    rev: 24.8.0
+    hooks:
+      - id: black
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+      - id: ruff-format
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.9
+    hooks:
+      - id: bandit
+        files: ^(documents|config)/.*\.py$
+        exclude: (^.*/migrations/|^.*/tests/|^manage\.py$|^.*/__init__\.py$)
+        args: ["-q", "-x", ".venv,**/migrations/**,**/tests/**", --exit-zero]

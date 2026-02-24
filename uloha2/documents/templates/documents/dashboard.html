@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smlouvy RAG</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #1a1a2e; line-height: 1.5; }
+
+    .header { background: #1a1a2e; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 1.3rem; font-weight: 600; }
+    .header-right { display: flex; align-items: center; gap: .75rem; }
+    .badge { background: rgba(255,255,255,.15); padding: .25rem .75rem; border-radius: 4px; font-size: .8rem; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+    .card-header { padding: .75rem 1rem; background: #f8f9fb; border-bottom: 1px solid #e8ecf1; font-weight: 600; font-size: .9rem; display: flex; align-items: center; justify-content: space-between; }
+    .card-body { padding: 1rem; }
+
+    .full-width { grid-column: 1 / -1; }
+
+    .ask-form { display: flex; gap: .5rem; }
+    .ask-form input { flex: 1; padding: .6rem .8rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: .95rem; outline: none; }
+    .ask-form input:focus { border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,.15); }
+    .ask-form button { padding: .6rem 1.5rem; background: #4f46e5; color: #fff; border: none; border-radius: 6px; font-size: .95rem; cursor: pointer; white-space: nowrap; }
+    .ask-form button:hover { background: #4338ca; }
+    .ask-form button:disabled { opacity: .6; cursor: not-allowed; }
+
+    #answer-box { margin-top: 1rem; display: none; }
+    #answer-box.visible { display: block; }
+    .answer-text { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: .75rem 1rem; white-space: pre-wrap; font-size: .9rem; }
+    .answer-meta { margin-top: .5rem; font-size: .8rem; color: #6b7280; }
+    .answer-error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+    .sources { margin-top: .75rem; }
+    .source-tag { display: inline-block; background: #e0e7ff; color: #3730a3; padding: .2rem .5rem; border-radius: 4px; font-size: .78rem; margin: .15rem .25rem .15rem 0; }
+
+    .doc-list, .log-list { max-height: 400px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #f0f0f0; }
+    th { font-weight: 600; color: #6b7280; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; position: sticky; top: 0; background: #fff; }
+    tr:hover { background: #f9fafb; }
+
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: .35rem; }
+    .status-dot.green { background: #22c55e; }
+    .status-dot.yellow { background: #eab308; }
+    .status-dot.gray { background: #9ca3af; }
+
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; animation: spin .6s linear infinite; margin-right: .4rem; vertical-align: middle; }
+    .spinner-white { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty { color: #9ca3af; font-size: .85rem; padding: 1.5rem; text-align: center; }
+    .count-badge { background: #e5e7eb; color: #374151; padding: .15rem .5rem; border-radius: 10px; font-size: .75rem; font-weight: 500; }
+
+    .index-banner { border-radius: 6px; padding: .6rem 1rem; font-size: .85rem; display: none; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+    .index-banner.visible { display: flex; }
+    .index-banner .spinner { width: 14px; height: 14px; }
+    .index-banner.banner-running { background: #fef9c3; border: 1px solid #fde68a; color: #854d0e; }
+    .index-banner.banner-running .spinner { border-top-color: #854d0e; border-color: #fde68a; }
+    .index-banner.banner-failed { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .index-banner.banner-none { background: #f3f4f6; border: 1px solid #d1d5db; color: #6b7280; }
+
+    .log-question { font-weight: 500; }
+    .log-answer { color: #6b7280; font-size: .82rem; max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-duration { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Smlouvy RAG</h1>
+    <div class="header-right">
+      <span class="badge" id="provider-badge">{{ provider }} / {{ model }}</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Status banner -->
+    <div class="index-banner" id="index-banner">
+      <span class="spinner" id="banner-spinner"></span>
+      <span id="index-progress"></span>
+    </div>
+
+    <!-- Ask -->
+    <div class="card full-width" style="margin-bottom: 1.5rem;">
+      <div class="card-header">Dotaz na smlouvy</div>
+      <div class="card-body">
+        <form class="ask-form" id="ask-form">
+          <input type="text" id="question-input" placeholder="Napr.: Kdo je zadavatelem zakazky na interaktivni panely?" autocomplete="off" />
+          <button type="submit" id="ask-btn">Zeptat se</button>
+        </form>
+        <div id="answer-box">
+          <div class="answer-text" id="answer-text"></div>
+          <div class="sources" id="answer-sources"></div>
+          <div class="answer-meta" id="answer-meta"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Documents -->
+      <div class="card">
+        <div class="card-header">
+          Dokumenty
+          <span class="count-badge" id="doc-count">0</span>
+        </div>
+        <div class="card-body doc-list">
+          <table>
+            <thead><tr><th>Soubor</th><th>Stran</th><th>Stav</th></tr></thead>
+            <tbody id="doc-table"></tbody>
+          </table>
+          <div class="empty" id="doc-empty">Nahravame...</div>
+        </div>
+      </div>
+
+      <!-- Logs -->
+      <div class="card">
+        <div class="card-header">
+          Historie dotazu
+          <span class="count-badge" id="log-count">0</span>
+        </div>
+        <div class="card-body log-list">
+          <table>
+            <thead><tr><th>Dotaz</th><th>Odpoved</th><th>Cas</th></tr></thead>
+            <tbody id="log-table"></tbody>
+          </table>
+          <div class="empty" id="log-empty">Zatim zadne dotazy.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const API = '/api';
+
+    // -- Banner --
+    function updateBanner(data) {
+      const banner = $('index-banner');
+      const spinner = $('banner-spinner');
+      const status = data.index_status;
+
+      banner.classList.remove('visible', 'banner-running', 'banner-failed', 'banner-none');
+      spinner.style.display = 'none';
+
+      if (status === 'running') {
+        banner.classList.add('visible', 'banner-running');
+        spinner.style.display = 'inline-block';
+        $('index-progress').textContent = data.documents_indexed > 0
+          ? 'Re-indexace probiha...' : 'Indexer bezi...';
+      } else if (status === 'failed') {
+        banner.classList.add('visible', 'banner-failed');
+        $('index-progress').textContent = 'Indexovani selhalo: ' + (data.index_error || 'Neznama chyba');
+      } else if (status === 'none') {
+        banner.classList.add('visible', 'banner-none');
+        $('index-progress').textContent = 'Zadny index. Spustte indexer.';
+      }
+    }
+
+    // -- Documents --
+    function renderDocuments(documents) {
+      const tbody = $('doc-table');
+      $('doc-count').textContent = documents.length;
+      if (!documents.length) {
+        $('doc-empty').textContent = 'Zatim zadne dokumenty.';
+        $('doc-empty').style.display = 'block';
+        return;
+      }
+      $('doc-empty').style.display = 'none';
+      tbody.innerHTML = documents.map(d => `
+        <tr>
+          <td>${esc(d.filename)}</td>
+          <td>${d.page_count}</td>
+          <td><span class="status-dot ${d.indexed ? 'green' : 'gray'}"></span>${d.indexed ? 'Indexovano' : 'Ceka'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadDocuments() {
+      try {
+        const res = await fetch(`${API}/documents`);
+        const data = await res.json();
+        renderDocuments(data.documents);
+      } catch {
+        $('doc-empty').textContent = 'Nepodarilo se nacist dokumenty.';
+      }
+    }
+
+    // -- Logs --
+    function renderLogs(logs) {
+      const tbody = $('log-table');
+      $('log-count').textContent = logs.length;
+      if (!logs.length) {
+        $('log-empty').style.display = 'block';
+        return;
+      }
+      $('log-empty').style.display = 'none';
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td class="log-question">${esc(l.question)}</td>
+          <td class="log-answer" title="${esc(l.answer)}">${esc(l.answer)}</td>
+          <td class="log-duration">${(l.duration_ms / 1000).toFixed(1)}s</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadLogs() {
+      try {
+        const res = await fetch(`${API}/logs`);
+        const data = await res.json();
+        renderLogs(data.logs);
+      } catch {
+        $('log-empty').textContent = 'Nepodarilo se nacist historii.';
+      }
+    }
+
+    function prependLog(l) {
+      const tbody = $('log-table');
+      const count = parseInt($('log-count').textContent) + 1;
+      $('log-count').textContent = count;
+      $('log-empty').style.display = 'none';
+      tbody.insertAdjacentHTML('afterbegin', `
+        <tr>
+          <td class="log-question">${esc(l.question)}</td>
+          <td class="log-answer" title="${esc(l.answer)}">${esc(l.answer)}</td>
+          <td class="log-duration">${(l.duration_ms / 1000).toFixed(1)}s</td>
+        </tr>
+      `);
+    }
+
+    // -- SSE --
+    function connectSSE() {
+      const evtSource = new EventSource(`${API}/events`);
+
+      evtSource.addEventListener('status_changed', e => {
+        updateBanner(JSON.parse(e.data));
+        // Refresh documents when indexing completes
+        const data = JSON.parse(e.data);
+        if (data.index_status === 'completed') {
+          loadDocuments();
+        }
+      });
+
+      evtSource.addEventListener('documents_updated', e => {
+        renderDocuments(JSON.parse(e.data).documents);
+      });
+
+      evtSource.addEventListener('log_added', e => {
+        prependLog(JSON.parse(e.data));
+      });
+
+      evtSource.onerror = () => {
+        console.warn('SSE connection lost, reconnecting...');
+      };
+    }
+
+    // -- Ask --
+    $('ask-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const q = $('question-input').value.trim();
+      if (!q) return;
+
+      const btn = $('ask-btn');
+      const box = $('answer-box');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner spinner-white"></span>Generuji...';
+      box.classList.add('visible');
+      $('answer-text').className = 'answer-text';
+      $('answer-text').textContent = 'Zpracovavam dotaz...';
+      $('answer-sources').innerHTML = '';
+      $('answer-meta').textContent = '';
+
+      try {
+        const res = await fetch(`${API}/ask`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          $('answer-text').className = 'answer-text answer-error';
+          $('answer-text').textContent = data.error || 'Chyba serveru';
+          return;
+        }
+
+        $('answer-text').textContent = data.answer;
+
+        if (data.sources && data.sources.length) {
+          $('answer-sources').innerHTML = data.sources.map(s =>
+            `<span class="source-tag">${esc(s.filename)} — str. ${s.page_number}</span>`
+          ).join('');
+        }
+
+        $('answer-meta').textContent = `Odpoved za ${(data.duration_ms / 1000).toFixed(1)}s`;
+      } catch (err) {
+        $('answer-text').className = 'answer-text answer-error';
+        $('answer-text').textContent = 'Nepodarilo se spojit se serverem.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Zeptat se';
+      }
+    });
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // Init — load current state once, then SSE handles updates
+    loadDocuments();
+    loadLogs();
+    (async () => {
+      try {
+        const res = await fetch(`${API}/status`);
+        updateBanner(await res.json());
+      } catch {}
+    })();
+    connectSSE();
+  </script>
+</body>
+</html>

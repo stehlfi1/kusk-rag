@@ -1,0 +1,52 @@
+[
+  {
+    "question": "Kdo je zadavatelem zakázky na interaktivní panely?",
+    "expected_keywords": ["škola", "průmyslová", "Kladno"],
+    "expected_source": "01_vyzva_interaktivni_panely.pdf"
+  },
+  {
+    "question": "Co je předmětem kupní smlouvy na vybavení školní kuchyně?",
+    "expected_keywords": ["kuchyň", "vybavení", "konvektomat"],
+    "expected_source": "04_vybaveni_skolni_kuchyne.pdf"
+  },
+  {
+    "question": "Jaké plavidlo se pořizuje pro záchrannou službu?",
+    "expected_keywords": ["plavidlo", "záchran"],
+    "expected_source": "05_plavidlo_zachranne_sluzby.pdf"
+  },
+  {
+    "question": "Jaká škola opravuje sportovní hřiště?",
+    "expected_keywords": ["hřiště", "oprav"],
+    "expected_source": "06_havarijni_oprava_hriste.pdf"
+  },
+  {
+    "question": "Jaký hardware se nakupuje?",
+    "expected_keywords": ["hardware", "počítač", "server", "notebook"],
+    "expected_source": "09_nakup_hardware.pdf"
+  },
+  {
+    "question": "Co zahrnuje servis vozového parku?",
+    "expected_keywords": ["servis", "vozidl", "oprav"],
+    "expected_source": "08_servis_vozoveho_parku.pdf"
+  },
+  {
+    "question": "Jaké ICT robotické pomůcky se pořizují?",
+    "expected_keywords": ["robot", "ICT", "pomůck"],
+    "expected_source": "03_ict_roboticke_pomucky.pdf"
+  },
+  {
+    "question": "Co je předmětem revitalizace zahrady?",
+    "expected_keywords": ["zahrad", "revitalizac"],
+    "expected_source": "02_revitalizace_zahrady.pdf"
+  },
+  {
+    "question": "Jaká IT technika se nakupuje pro OA Beroun?",
+    "expected_keywords": ["IT", "technik", "Beroun"],
+    "expected_source": "07_it_technika_oa_beroun.pdf"
+  },
+  {
+    "question": "Jaká užitková vozidla se pořizují?",
+    "expected_keywords": ["vozidl", "užitkov"],
+    "expected_source": "10_uzitkova_vozidla.pdf"
+  }
+]

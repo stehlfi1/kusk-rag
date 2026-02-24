@@ -1,0 +1,39 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - hf_cache:/root/.cache/huggingface
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings
+
+  indexer:
+    build: .
+    volumes:
+      - .:/app
+      - hf_cache:/root/.cache/huggingface
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings
+    entrypoint: ["/app/index_entrypoint.sh"]
+
+  test:
+    build: .
+    volumes:
+      - .:/app
+      - hf_cache:/root/.cache/huggingface
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings
+    entrypoint: ["/app/run_tests.sh"]
+    profiles:
+      - test
+
+volumes:
+  hf_cache:
